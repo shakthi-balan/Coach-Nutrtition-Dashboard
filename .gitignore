@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.db
+.pytest_cache/
+
+# Env
+.env
+
+# Node / Vite
+node_modules/
+dist/
+
+# OS
+.DS_Store

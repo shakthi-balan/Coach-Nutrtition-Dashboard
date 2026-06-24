@@ -1,0 +1,6 @@
+first_name,last_name,email,height_cm,weight_kg,diet_type,meals_per_day,goal,medical_condition
+David,Brown,david@example.com,175,78,no restriction,3,fat loss,
+Emma,Wilson,emma@example.com,162,58,vegetarian,4,maintenance,
+Frank,Davis,frank@example.com,182,90,no restriction,5,muscle gain,high blood pressure
+Grace,Taylor,grace@example.com,168,65,vegan,3,fat loss,
+Henry,Martinez,henry@example.com,176,84,no restriction,4,muscle gain,

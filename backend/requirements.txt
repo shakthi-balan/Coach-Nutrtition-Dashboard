@@ -1,0 +1,32 @@
+# --- Core web framework ---
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+
+# --- Database (async SQLAlchemy; SQLite in dev, Postgres-ready) ---
+sqlalchemy==2.0.36
+aiosqlite==0.20.0          # async driver for SQLite (dev)
+alembic==1.14.1            # migrations (introduced M1)
+asyncpg==0.30.0
+
+# --- Config ---
+pydantic==2.10.4
+pydantic-settings==2.7.1
+
+# --- Auth: JWT + password hashing ---
+python-jose[cryptography]==3.3.0
+bcrypt==4.2.1
+python-multipart==0.0.20   # required for file upload (CSV import)
+
+# --- AI ---
+anthropic>=0.40.0
+
+# --- Excel export ---
+openpyxl==3.1.5
+
+# --- Async runtime ---
+greenlet>=3.0.0            # required by SQLAlchemy async
+
+# --- Testing ---
+pytest==8.3.4
+pytest-asyncio==0.25.2
+httpx==0.28.1              # async test client
