@@ -3,18 +3,50 @@
 The Anthropic API is mocked — tests are fast and deterministic.
 """
 
+import json
 from contextlib import contextmanager
+from io import BytesIO
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from httpx import AsyncClient
+from openpyxl import load_workbook
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.client import Client, CoachAssignment
 from app.models.user import User
 
-_MOCK_PLAN = "**Day 1**\n- Meal 1 (Breakfast): Oatmeal with berries, 300g\n"
 _MOCK_MODEL = "claude-haiku-4-5-20251001"
+
+# The model now returns structured JSON (see app.services.llm) — a distinctive
+# food name/macro combo here lets tests prove it survives all the way to the
+# Excel export untouched.
+_MOCK_FOOD = "1 Whole egg + 2 egg White / Half scoop plant protein"
+_MOCK_PLAN_JSON = {
+    "meals": [
+        {
+            "label": "Breakfast (Post workout)",
+            "items": [
+                {"food": _MOCK_FOOD, "protein_g": 13, "carb_g": 0, "fat_g": 5, "calories": 110},
+            ],
+            "note": "Example: Spinach, Broccoli, Cucumber, Green beans etc",
+        },
+        {"label": "Lunch", "items": [
+            {"food": "100g Chicken / Low fat paneer", "protein_g": 20, "carb_g": 4.5, "fat_g": 10, "calories": 190},
+        ]},
+        {"label": "Evening Snack", "items": [
+            {"food": "100g Apple / Papaya", "protein_g": 0.3, "carb_g": 14, "fat_g": 0.3, "calories": 60},
+        ]},
+        {"label": "Dinner", "items": [
+            {"food": "100g Chicken / Low fat paneer", "protein_g": 20, "carb_g": 4.5, "fat_g": 10, "calories": 190},
+        ]},
+    ],
+    "supplements": [
+        {"name": "Vit D3 60k IU (Post lunch)", "frequency": "One capsule weekly"},
+    ],
+    "health_advisory": None,
+}
+_MOCK_PLAN = json.dumps(_MOCK_PLAN_JSON)
 
 
 @contextmanager
@@ -51,7 +83,9 @@ async def test_generate_plan_as_admin(
         )
     assert resp.status_code == 201
     data = resp.json()
-    assert data["plan_text"] == _MOCK_PLAN
+    assert _MOCK_FOOD in data["plan_text"]
+    assert data["plan_data"]["meals"][0]["items"][0]["food"] == _MOCK_FOOD
+    assert data["plan_data"]["totals"]["calories"] == 550  # 110+190+60+190
     assert data["protein_g"] > 0
     assert data["model_used"] == _MOCK_MODEL
     assert data["client_id"] == str(sample_client.id)
@@ -119,7 +153,16 @@ async def test_export_plan_excel(
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
     assert resp.content[:2] == b"PK"  # xlsx is a zip archive
-    assert len(resp.content) > 0
+
+    # The core fix under test: every generated food item, its macros, and the
+    # supplement suggestion must survive into the spreadsheet unchanged.
+    wb = load_workbook(BytesIO(resp.content))
+    ws = wb.active
+    cell_values = [c.value for row in ws.iter_rows() for c in row if c.value is not None]
+    assert _MOCK_FOOD in cell_values
+    assert 13 in cell_values  # protein_g for the breakfast item
+    assert "Vit D3 60k IU (Post lunch)" in cell_values
+    assert "550cal" in cell_values  # Approximate Values totals row
 
 
 @pytest.mark.asyncio

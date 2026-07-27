@@ -8,6 +8,7 @@ a full history automatically from M3 onward.
 
 import uuid
 from datetime import datetime, timezone
+from typing import Optional
 
 from sqlalchemy import DateTime, Float, ForeignKey, Integer, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -27,6 +28,10 @@ class NutritionPlan(Base):
     carb_g: Mapped[float] = mapped_column(Float, nullable=False)
     fat_g: Mapped[float] = mapped_column(Float, nullable=False)
     plan_text: Mapped[str] = mapped_column(Text, nullable=False)
+    # Structured form of the same plan (meals/items/macros, supplements, health
+    # advisory) — the single source of truth the Excel export reads from, so
+    # the spreadsheet can never lose data a text/regex re-parse would drop.
+    plan_data: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     input_snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)
     model_used: Mapped[str] = mapped_column(String(100), nullable=False)
     status: Mapped[str] = mapped_column(String(50), default="active", nullable=False)

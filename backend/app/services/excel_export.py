@@ -1,30 +1,37 @@
 """Builds an .xlsx workbook for a single generated nutrition plan.
 
-Uses the formatted layout from meal_plan_to_excel, enriched with client/plan
-metadata when the plan text doesn't include them.
+Reads the plan's structured `plan_data` (meals/items/macros/supplements/health
+advisory) directly — no re-parsing of freeform text — so every field the LLM
+generated makes it into the spreadsheet. Falls back to a minimal notice for
+older plan rows generated before `plan_data` existed.
 """
 
 from app.models.client import Client
 from app.models.plan import NutritionPlan
-from app.services.meal_plan_to_excel import build_excel_bytes, parse_txt_content
-
-
-def _macros_from_plan(plan: NutritionPlan) -> list[dict]:
-    return [
-        {"metric": "Calories", "target": f"{plan.cal_target:g} kcal", "estimated": ""},
-        {"metric": "Protein", "target": f"{plan.protein_g:g} g", "estimated": ""},
-        {"metric": "Carbs", "target": f"{plan.carb_g:g} g", "estimated": ""},
-        {"metric": "Fat", "target": f"{plan.fat_g:g} g", "estimated": ""},
-    ]
+from app.services.meal_plan_to_excel import build_excel_bytes
 
 
 def build_plan_workbook(client: Client, plan: NutritionPlan) -> bytes:
-    data = parse_txt_content(plan.plan_text)
+    client_info = {
+        "client_name": f"{client.first_name} {client.last_name}".strip(),
+        "diet_type": client.diet_type,
+        "goal": client.goal,
+        "medical_condition": client.medical_condition,
+    }
+    targets = {
+        "calories": plan.cal_target,
+        "protein_g": plan.protein_g,
+        "carb_g": plan.carb_g,
+        "fat_g": plan.fat_g,
+    }
+    plan_data = plan.plan_data or {
+        "meals": [],
+        "supplements": [],
+        "health_advisory": (
+            "This plan was generated before structured export support was added — "
+            "regenerate it to get a full spreadsheet."
+        ),
+        "totals": {},
+    }
 
-    if not data["client_name"]:
-        data["client_name"] = f"{client.first_name} {client.last_name}".strip()
-
-    if not data["macros"]:
-        data["macros"] = _macros_from_plan(plan)
-
-    return build_excel_bytes(data)
+    return build_excel_bytes(plan_data, client_info, targets)

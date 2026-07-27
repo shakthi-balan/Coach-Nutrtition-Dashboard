@@ -23,6 +23,7 @@ from app.schemas.plan import GeneratePlanRequest, PlanRead
 from app.services.excel_export import build_plan_workbook
 from app.services.llm import generate_plan
 from app.services.macro_engine import calculate_macros
+from app.services.plan_render import render_plan_text, sum_macros
 
 router = APIRouter(tags=["plans"])
 
@@ -57,12 +58,17 @@ async def generate_client_plan(
         "medical_condition": client.medical_condition,
         "intake": client.intake,  # passes food preferences, allergies, etc. to the LLM
     }
+    client_name = f"{client.first_name} {client.last_name}"
     try:
-        plan_text, model_used = await generate_plan(
-            f"{client.first_name} {client.last_name}", targets, client_info
-        )
+        content, model_used = await generate_plan(client_name, targets, client_info)
     except ValueError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
+
+    plan_text = render_plan_text(client_name, targets, client_info, content)
+    plan_data = {
+        **content.model_dump(),
+        "totals": sum_macros(content),
+    }
 
     plan = NutritionPlan(
         client_id=client_id,
@@ -73,6 +79,7 @@ async def generate_client_plan(
         carb_g=targets.carb_g,
         fat_g=targets.fat_g,
         plan_text=plan_text,
+        plan_data=plan_data,
         input_snapshot={
             "weight_kg": client.weight_kg,
             "goal": client.goal,
